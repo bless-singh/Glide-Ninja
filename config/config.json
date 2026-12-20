@@ -1,0 +1,28 @@
+{
+    "window": {
+        "width": 1280,
+        "height": 720,
+        "fps": 60,
+        "title": "Glide-Ninja"
+    },
+    "camera": {
+        "index": 0,
+        "show_feed": true
+    },
+    "tracking": {
+        "model_path": "config/hand_landmarker.task",
+        "min_detection_confidence": 0.5,
+        "min_presence_confidence": 0.5,
+        "min_tracking_confidence": 0.5
+    },
+    "blade": {
+        "max_points": 30,
+        "lifetime_ms": 180,
+        "radius": 7,
+        "color": [
+            235,
+            235,
+            10
+        ]
+    }
+}

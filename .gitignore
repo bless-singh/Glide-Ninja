@@ -2,9 +2,13 @@
 __pycache__/
 *.py[codz]
 *$py.class
-
+*.db
+*.sqlite
 # C extensions
 *.so
+.gemini/
+
+
 
 # Distribution / packaging
 .Python
