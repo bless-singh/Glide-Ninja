@@ -4,6 +4,7 @@ import pygame
 
 from utils import *
 from tracker import *
+from db import init_db, save_score, get_top_scores
 
 
 WIDTH, HEIGHT = from_json['window']['width'], from_json['window']['height']
@@ -16,7 +17,10 @@ def main():
     pygame.display.set_caption("Glide-Ninja")
     clock = pygame.time.Clock()
     font = pygame.font.SysFont(None,48)
+    small_font = pygame.font.SysFont(None, 36)
     big_font = pygame.font.SysFont(None,96)
+
+    init_db()
     
     cap, landmarker, last_ts = create_tracker(MODEL_PATH)
     trail = []
@@ -25,6 +29,9 @@ def main():
     lives=3
     frame_count=0
     game_over = False
+    player_name = ""
+    score_submitted = False
+    top_scores = []
     running = True
 
     while running:
@@ -32,14 +39,29 @@ def main():
             if event.type == pygame.QUIT:
                 running = False
             elif game_over and event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_r:
-                    score = 0
-                    lives = 3
-                    fruits.clear()
-                    trail.clear()
-                    game_over = False
-                elif event.key == pygame.K_q:
-                    running = False
+                if not score_submitted:
+                    if event.key == pygame.K_RETURN:
+                        save_score(player_name, score)
+                        top_scores = get_top_scores(5)
+                        score_submitted = True
+                    elif event.key == pygame.K_ESCAPE:
+                        top_scores = get_top_scores(5)
+                        score_submitted = True
+                    elif event.key == pygame.K_BACKSPACE:
+                        player_name = player_name[:-1]
+                    elif len(player_name) < 20 and event.unicode.isprintable() and event.unicode != "":
+                        player_name += event.unicode
+                else:
+                    if event.key == pygame.K_r:
+                        score = 0
+                        lives = 3
+                        fruits.clear()
+                        trail.clear()
+                        game_over = False
+                        score_submitted = False
+                        top_scores = []
+                    elif event.key == pygame.K_q:
+                        running = False
 
         # 1. Get index fingertip from webcam
         tip, frame, last_ts = get_index_tip(cap, landmarker, last_ts, WIDTH, HEIGHT)
@@ -71,15 +93,31 @@ def main():
             draw_fruits(screen, fruits)
             draw_trail(screen, trail)
         else:
-            screen.fill((0,0,0))
-                # Game Over splash screen
+            screen.fill((0, 0, 0))
+            # Game Over splash screen
             title = big_font.render("GAME OVER", True, (255, 60, 60))
             final = font.render(f"Final Score: {score}", True, (255, 255, 255))
-            hint = font.render("Press R to Restart or Q to Quit", True, (200, 200, 200))
+            screen.blit(title, title.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 180)))
+            screen.blit(final, final.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 115)))
 
-            screen.blit(title, title.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 60)))
-            screen.blit(final, final.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 10)))
-            screen.blit(hint, hint.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 65)))
+            if not score_submitted:
+                prompt = font.render(f"Enter Name: {player_name}_", True, (0, 235, 255))
+                sub_hint = small_font.render("Press ENTER to Save Score  |  ESC to Skip", True, (200, 200, 200))
+                screen.blit(prompt, prompt.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 20)))
+                screen.blit(sub_hint, sub_hint.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 35)))
+            else:
+                lb_title = font.render("TOP HIGH SCORES", True, (255, 215, 0))
+                screen.blit(lb_title, lb_title.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 45)))
+                if top_scores:
+                    for idx, (name, s) in enumerate(top_scores, start=1):
+                        row = small_font.render(f"{idx}. {name} - {s}", True, (255, 255, 255))
+                        screen.blit(row, row.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 5 + idx * 32)))
+                else:
+                    no_scores = small_font.render("No scores available (DB offline)", True, (160, 160, 160))
+                    screen.blit(no_scores, no_scores.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 30)))
+
+                hint = font.render("Press R to Restart or Q to Quit", True, (200, 200, 200))
+                screen.blit(hint, hint.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 210)))
 
         # HUD: Score (top-left) and Hearts (top-right)
         score_text = font.render(f"Score: {score}", True, (0, 0, 0))

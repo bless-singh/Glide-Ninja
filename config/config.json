@@ -24,5 +24,9 @@
             235,
             10
         ]
+    },
+    "api": {
+        "url": "https://your-app.onrender.com",
+        "timeout": 15
     }
 }
