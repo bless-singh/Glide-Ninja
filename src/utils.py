@@ -1,15 +1,20 @@
 import json
+import math
 import sys
 from pathlib import Path
 import pygame
 import random
 
-FRUIT_COLORS = [
-    (255, 60, 60),    # Red (apple)
-    (255, 165, 0),    # Orange
-    (255, 230, 50),   # Yellow (lemon)
-    (80, 220, 100),   # Green (watermelon)
-]
+FRUIT_NAMES = ["apple", "orange", "lemon", "watermelon"]
+_SPRITE_CACHE: dict[str, pygame.Surface] = {}
+
+
+def _get_sprite(name: str) -> pygame.Surface:
+    """Loads and caches a fruit/bomb sprite from assets/."""
+    if name not in _SPRITE_CACHE:
+        path = getpath() / "assets" / f"{name}.png"
+        _SPRITE_CACHE[name] = pygame.image.load(str(path)).convert_alpha()
+    return _SPRITE_CACHE[name]
 
 def getpath():
     if getattr(sys, "frozen", False):
@@ -38,10 +43,16 @@ def draw_trail(screen, trail: list, color=(0, 235, 255)) -> None:
         pygame.draw.line(screen, seg_color, trail[i - 1], trail[i], width)
         pygame.draw.circle(screen, seg_color, trail[i], max(1, width // 2))
 
-def update_trail(trail: list, tip, max_length: int = 15) -> None:
-    """Adds the new fingertip position and removes old ones."""
+def update_trail(trail: list, tip, max_length: int = 15, smoothing: float = 0.45) -> None:
+    """Adds a smoothed fingertip position and removes old ones."""
     if tip is not None:
-        trail.append(tip)
+        if trail:
+            prev_x, prev_y = trail[-1]
+            sx = int(prev_x + (tip[0] - prev_x) * smoothing)
+            sy = int(prev_y + (tip[1] - prev_y) * smoothing)
+            trail.append((sx, sy))
+        else:
+            trail.append(tip)
         if len(trail) > max_length:
             trail.pop(0)
     elif trail:
@@ -53,6 +64,7 @@ def spawn_fruit(width: int, height: int, score: int = 0) -> dict:
     """Creates a fruit (or bomb) at the bottom. Speeds up as score increases."""
     is_bomb = random.random() < 0.2  # 20% chance to spawn a bomb
     speed_boost = 1.0 + min(score * 0.015, 1.0)  # Up to 2x faster at score 50
+    sprite_name = "bomb" if is_bomb else random.choice(FRUIT_NAMES)
 
     return {
         "x": random.randint(150, width - 150),
@@ -61,12 +73,13 @@ def spawn_fruit(width: int, height: int, score: int = 0) -> dict:
         "vy": random.uniform(-22, -16) * speed_boost,
         "gravity": 0.4*(speed_boost**2),
         "radius": 35,
-        "color": (30, 30, 30) if is_bomb else random.choice(FRUIT_COLORS),
+        "sprite_name": sprite_name,
+        "angle": 0.0,
         "is_bomb": is_bomb,
     }
 
 
-def update_fruits(fruits: list, tip, height: int, slicing: bool) -> tuple[int, int, bool]:
+def update_fruits(fruits: list, tip, height: int, slicing: bool, halves: list | None = None, cut_angle: float = 0.0) -> tuple[int, int, bool]:
     """Moves fruits/bombs, checks slices, and returns (scored, missed, hit_bomb)."""
     scored = 0
     missed = 0
@@ -76,6 +89,8 @@ def update_fruits(fruits: list, tip, height: int, slicing: bool) -> tuple[int, i
         fruit["x"] += fruit["vx"]
         fruit["y"] += fruit["vy"]
         fruit["vy"] += fruit["gravity"]
+        speed = (fruit["vx"] ** 2 + fruit["vy"] ** 2) ** 0.5
+        fruit["angle"] = (fruit["angle"] + speed * 0.6) % 360
 
         if slicing and tip is not None:
             dx = tip[0] - fruit["x"]
@@ -86,6 +101,8 @@ def update_fruits(fruits: list, tip, height: int, slicing: bool) -> tuple[int, i
                     hit_bomb = True
                 else:
                     scored += 1
+                    if halves is not None:
+                        halves.extend(spawn_split_halves(fruit, cut_angle))
                 continue
 
         if fruit["y"] > height + 60:
@@ -97,12 +114,78 @@ def update_fruits(fruits: list, tip, height: int, slicing: bool) -> tuple[int, i
 
 
 def draw_fruits(screen, fruits: list) -> None:
-    """Draws fruits as colored circles and bombs as dark circles with a red outline."""
+    """Draws spinning fruit and bomb sprites."""
     for fruit in fruits:
-        pos = (int(fruit["x"]), int(fruit["y"]))
-        pygame.draw.circle(screen, fruit["color"], pos, fruit["radius"])
-        if fruit["is_bomb"]:
-            pygame.draw.circle(screen, (255, 50, 50), pos, fruit["radius"], 4)
+        sprite = _get_sprite(fruit["sprite_name"])
+        rotated = pygame.transform.rotate(sprite, fruit["angle"])
+        rect = rotated.get_rect(center=(int(fruit["x"]), int(fruit["y"])))
+        screen.blit(rotated, rect)
+
+
+def get_slice_angle(trail: list) -> float:
+    """Returns the angle (in radians) of the latest slice movement."""
+    if len(trail) < 2:
+        return 0.0
+    dx = trail[-1][0] - trail[-2][0]
+    dy = trail[-1][1] - trail[-2][1]
+    return math.atan2(dy, dx)
+
+
+def spawn_split_halves(fruit: dict, cut_angle: float = 0.0) -> list[dict]:
+    """Creates two half-fruit pieces that fly apart perpendicular to the cut angle."""
+    nx = -math.sin(cut_angle)
+    ny = math.cos(cut_angle)
+    angle_deg = math.degrees(-cut_angle)
+    return [
+        {
+            "x": fruit["x"] - nx * 6,
+            "y": fruit["y"] - ny * 6,
+            "vx": fruit["vx"] - nx * 3.5,
+            "vy": min(fruit["vy"], -4.0) - ny * 2.0,
+            "gravity": fruit["gravity"],
+            "radius": fruit["radius"],
+            "sprite_name": fruit["sprite_name"],
+            "side": "top",
+            "angle": angle_deg,
+        },
+        {
+            "x": fruit["x"] + nx * 6,
+            "y": fruit["y"] + ny * 6,
+            "vx": fruit["vx"] + nx * 3.5,
+            "vy": min(fruit["vy"], -4.0) + ny * 2.0,
+            "gravity": fruit["gravity"],
+            "radius": fruit["radius"],
+            "sprite_name": fruit["sprite_name"],
+            "side": "bottom",
+            "angle": angle_deg,
+        },
+    ]
+
+
+def update_split_halves(halves: list, height: int) -> None:
+    """Moves sliced fruit halves and removes them once off-screen."""
+    for half in halves[:]:
+        half["x"] += half["vx"]
+        half["y"] += half["vy"]
+        half["vy"] += half["gravity"]
+        if half["y"] > height + 60:
+            halves.remove(half)
+
+
+def draw_split_halves(screen, halves: list) -> None:
+    """Draws each sliced fruit half rotated to match the cut angle (no spinning)."""
+    for half in halves:
+        r = half["radius"]
+        sprite = _get_sprite(half["sprite_name"])
+        surf = sprite.copy()
+        # Clear the opposite half (horizontal cut before rotation)
+        if half["side"] == "top":
+            surf.fill((0, 0, 0, 0), rect=pygame.Rect(0, r, r * 2, r))
+        else:
+            surf.fill((0, 0, 0, 0), rect=pygame.Rect(0, 0, r * 2, r))
+        rotated = pygame.transform.rotate(surf, half.get("angle", 0.0))
+        rect = rotated.get_rect(center=(int(half["x"]), int(half["y"])))
+        screen.blit(rotated, rect)
 
 def is_slicing(trail: list, min_speed: float = 12.0) -> bool:
     """Returns True only if the fingertip moved at least `min_speed` pixels since the last frame."""

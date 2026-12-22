@@ -11,9 +11,9 @@
     },
     "tracking": {
         "model_path": "config/hand_landmarker.task",
-        "min_detection_confidence": 0.5,
-        "min_presence_confidence": 0.5,
-        "min_tracking_confidence": 0.5
+        "min_detection_confidence": 0.35,
+        "min_presence_confidence": 0.35,
+        "min_tracking_confidence": 0.35
     },
     "blade": {
         "max_points": 30,

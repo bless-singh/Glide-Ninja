@@ -36,12 +36,12 @@ jobs:
 
       - name: Build Windows Executable with UPX
         run: |
-          pyinstaller --onefile --noconsole --upx-dir=upx --name Glide_Ninja src/main.py
+          pyinstaller --onefile --noconsole --upx-dir=upx --add-data "assets;assets" --add-data "config;config" --name Glide_Ninja src/main.py
 
       - name: Create Release & Upload Executable
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $TAG = "v1.0.${{ github.run_number }}"
+          $TAG = "v1.${{ github.run_number }}.0"
           $COMMIT_MSG = git log -1 --pretty=%B
           gh release create $TAG dist/Glide_Ninja.exe --title "Release $TAG" --notes "$COMMIT_MSG"

@@ -1,6 +1,7 @@
 import cv2
 import mediapipe as mp
 import pygame
+import random
 
 from utils import *
 from tracker import *
@@ -22,12 +23,21 @@ def main():
 
     init_db()
     
-    cap, landmarker, last_ts = create_tracker(MODEL_PATH)
+    tracking_cfg = from_json.get("tracking", {})
+    cap, landmarker, last_ts = create_tracker(
+        MODEL_PATH,
+        camera_index=from_json.get("camera", {}).get("index", 0),
+        min_detection_confidence=tracking_cfg.get("min_detection_confidence", 0.5),
+        min_presence_confidence=tracking_cfg.get("min_presence_confidence", 0.5),
+        min_tracking_confidence=tracking_cfg.get("min_tracking_confidence", 0.5),
+    )
     trail = []
     fruits=[]
+    halves = []
     score=0
     lives=3
     frame_count=0
+    game_started = False
     game_over = False
     player_name = ""
     score_submitted = False
@@ -39,6 +49,9 @@ def main():
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
+            elif not game_started and event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_SPACE:
+                    game_started = True
             elif game_over and event.type == pygame.KEYDOWN:
                 if not score_submitted:
                     if event.key == pygame.K_RETURN:
@@ -66,6 +79,7 @@ def main():
                         score = 0
                         lives = 3
                         fruits.clear()
+                        halves.clear()
                         trail.clear()
                         game_over = False
                         score_submitted = False
@@ -83,17 +97,30 @@ def main():
             screen.blit(bg, (0, 0))
 
          # 3. Update trail and check if the finger is moving fast enough to slice
-        if not game_over:
+        if not game_started:
+            update_trail(trail, tip)
+            draw_trail(screen, trail)
+            if is_slicing(trail):
+                game_started = True
+
+            title = big_font.render("GLIDE-NINJA", True, (0, 235, 255))
+            start_hint = font.render("Slice or Press SPACE to Start", True, (255, 255, 255))
+            screen.blit(title, title.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 40)))
+            screen.blit(start_hint, start_hint.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 30)))
+        elif not game_over:
             update_trail(trail, tip)
             slicing = is_slicing(trail)
 
-        # 4. Spawn a new fruit/bomb every 60 frames (~1 second)
+        # 4. Spawn a wave of fruits/bombs every 50 frames
             frame_count += 1
             if frame_count % 50 == 0:
-                fruits.append(spawn_fruit(WIDTH, HEIGHT, score))
+                wave_size = random.randint(1, min(4, 1 + score // 15))
+                for _ in range(wave_size):
+                    fruits.append(spawn_fruit(WIDTH, HEIGHT, score))
 
-        # 5. Update & draw fruits, trail, and score
-            points, missed, hit_bomb = update_fruits(fruits, tip, HEIGHT, slicing)
+        # 5. Update & draw fruits, split halves, trail, and score
+            points, missed, hit_bomb = update_fruits(fruits, tip, HEIGHT, slicing, halves, get_slice_angle(trail))
+            update_split_halves(halves, HEIGHT)
             score += points
             lives -= missed
             if hit_bomb or lives <= 0:
@@ -101,6 +128,7 @@ def main():
                 game_over = True
 
             draw_fruits(screen, fruits)
+            draw_split_halves(screen, halves)
             draw_trail(screen, trail)
         else:
             screen.fill((0, 0, 0))
