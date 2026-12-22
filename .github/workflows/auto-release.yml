@@ -36,7 +36,7 @@ jobs:
 
       - name: Build Windows Executable with UPX
         run: |
-          pyinstaller --onefile --noconsole --upx-dir=upx --name YourAppName main.py
+          pyinstaller --onefile --noconsole --upx-dir=upx --name Glide_Ninja src/main.py
 
       - name: Create Release & Upload Executable
         env:
