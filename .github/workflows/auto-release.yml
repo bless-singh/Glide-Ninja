@@ -1,4 +1,4 @@
-name: Auto Release on Commit
+name: Auto Release with Compressed Executable
 
 on:
   push:
@@ -9,16 +9,39 @@ permissions:
   contents: write
 
 jobs:
-  release:
-    runs-on: ubuntu-latest
+  build-and-release:
+    runs-on: windows-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Create Release Tag & Publish
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if (Test-Path requirements.txt) { pip install -r requirements.txt }
+          pip install pyinstaller
+
+      - name: Install UPX
+        run: |
+          $upxUrl = "https://github.com/upx/upx/releases/download/v4.2.4/upx-4.2.4-win64.zip"
+          Invoke-WebRequest -Uri $upxUrl -OutFile upx.zip
+          Expand-Archive -Path upx.zip -DestinationPath upx-extracted
+          New-Item -ItemType Directory -Path upx -Force | Out-Null
+          Copy-Item -Path "upx-extracted\*\upx.exe" -Destination "upx\"
+
+      - name: Build Windows Executable with UPX
+        run: |
+          pyinstaller --onefile --noconsole --upx-dir=upx --name YourAppName main.py
+
+      - name: Create Release & Upload Executable
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.${{ github.run_number }}"
-          COMMIT_MSG=$(git log -1 --pretty=%B)
-          gh release create "$TAG" --title "Release $TAG" --notes "$COMMIT_MSG"
+          $TAG = "v1.0.${{ github.run_number }}"
+          $COMMIT_MSG = git log -1 --pretty=%B
+          gh release create $TAG dist/YourAppName.exe --title "Release $TAG" --notes "$COMMIT_MSG"
