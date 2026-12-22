@@ -44,4 +44,4 @@ jobs:
         run: |
           $TAG = "v1.0.${{ github.run_number }}"
           $COMMIT_MSG = git log -1 --pretty=%B
-          gh release create $TAG dist/YourAppName.exe --title "Release $TAG" --notes "$COMMIT_MSG"
+          gh release create $TAG dist/Glide_Ninja.exe --title "Release $TAG" --notes "$COMMIT_MSG"
