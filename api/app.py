@@ -58,7 +58,7 @@ def health():
 
 
 @app.post("/scores")
-def add_score(payload: ScoreIn):
+def add_score(payload: ScoreIn, limit: int = 5):
     clean_name = (payload.player_name or "").strip()[:64] or "Anonymous"
     try:
         conn = get_connection()
@@ -68,9 +68,14 @@ def add_score(payload: ScoreIn):
             (clean_name, int(payload.score)),
         )
         conn.commit()
+        cursor.execute(
+            "SELECT player_name, score FROM high_scores ORDER BY score DESC, created_at ASC LIMIT %s",
+            (max(1, min(int(limit), 50)),),
+        )
+        rows = cursor.fetchall()
         cursor.close()
         conn.close()
-        return {"ok": True}
+        return {"ok": True, "scores": [{"player_name": str(n), "score": int(s)} for n, s in rows]}
     except Error as err:
         raise HTTPException(status_code=500, detail=str(err))
 

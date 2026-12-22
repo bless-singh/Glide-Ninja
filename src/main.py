@@ -4,7 +4,7 @@ import pygame
 
 from utils import *
 from tracker import *
-from db import init_db, save_score, get_top_scores
+from db import init_db, submit_score_async, fetch_scores_async
 
 
 WIDTH, HEIGHT = from_json['window']['width'], from_json['window']['height']
@@ -31,6 +31,7 @@ def main():
     game_over = False
     player_name = ""
     score_submitted = False
+    loading_scores = False
     top_scores = []
     running = True
 
@@ -41,12 +42,21 @@ def main():
             elif game_over and event.type == pygame.KEYDOWN:
                 if not score_submitted:
                     if event.key == pygame.K_RETURN:
-                        save_score(player_name, score)
-                        top_scores = get_top_scores(5)
                         score_submitted = True
+                        loading_scores = True
+                        def _on_scores(scores):
+                            nonlocal top_scores, loading_scores
+                            top_scores = scores
+                            loading_scores = False
+                        submit_score_async(player_name, score, _on_scores, 5)
                     elif event.key == pygame.K_ESCAPE:
-                        top_scores = get_top_scores(5)
                         score_submitted = True
+                        loading_scores = True
+                        def _on_scores(scores):
+                            nonlocal top_scores, loading_scores
+                            top_scores = scores
+                            loading_scores = False
+                        fetch_scores_async(_on_scores, 5)
                     elif event.key == pygame.K_BACKSPACE:
                         player_name = player_name[:-1]
                     elif len(player_name) < 20 and event.unicode.isprintable() and event.unicode != "":
@@ -108,7 +118,10 @@ def main():
             else:
                 lb_title = font.render("TOP HIGH SCORES", True, (255, 215, 0))
                 screen.blit(lb_title, lb_title.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 45)))
-                if top_scores:
+                if loading_scores:
+                    loading_txt = small_font.render("Saving & loading leaderboard...", True, (200, 200, 200))
+                    screen.blit(loading_txt, loading_txt.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 30)))
+                elif top_scores:
                     for idx, (name, s) in enumerate(top_scores, start=1):
                         row = small_font.render(f"{idx}. {name} - {s}", True, (255, 255, 255))
                         screen.blit(row, row.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 5 + idx * 32)))

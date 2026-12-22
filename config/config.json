@@ -26,7 +26,7 @@
         ]
     },
     "api": {
-        "url": "https://your-app.onrender.com",
+        "url": "https://glide-ninja.onrender.com/",
         "timeout": 15
     }
 }
