@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glide-Ninja</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+  <main class="container">
+    <header>
+      <h1>Glide-Ninja</h1>
+      <p class="subtitle">
+        A webcam-controlled fruit slicing game built with Python, MediaPipe, OpenCV, and pygame-ce.
+      </p>
+      <div class="actions">
+        <a class="btn primary" href="../releases/latest">Download Windows .exe</a>
+        <a class="btn" href="https://github.com/bless-singh/Glide-Ninja">View on GitHub</a>
+      </div>
+    </header>
+
+    <section>
+      <h2>How It Works</h2>
+      <p>
+        Your webcam tracks your index fingertip in real time using MediaPipe's hand landmarker.
+        Swipe fast across the screen to slice incoming fruits, avoid bombs, and submit your
+        score to the cloud leaderboard.
+      </p>
+    </section>
+
+    <section>
+      <h2>Controls</h2>
+      <ul>
+        <li><strong>Index Finger:</strong> Move the blade and swipe fast to slice</li>
+        <li><strong>SPACE / Swipe:</strong> Start the game</li>
+        <li><strong>ENTER / ESC:</strong> Save score or skip on Game Over</li>
+        <li><strong>R / Q:</strong> Restart or quit after Game Over</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Tech Stack</h2>
+      <ul>
+        <li><strong>Game &amp; Rendering:</strong> Python, pygame-ce</li>
+        <li><strong>Hand Tracking:</strong> MediaPipe, OpenCV</li>
+        <li><strong>Leaderboard:</strong> FastAPI (Render) + MySQL (TiDB Cloud)</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Run from Source</h2>
+      <pre><code>git clone &lt;your-repo-url&gt;
+cd Glide-Ninja
+pip install -r requirements.txt
+python src/main.py</code></pre>
+    </section>
+
+    <footer>
+      <p>Glide-Ninja</p>
+    </footer>
+  </main>
+</body>
+
+</html>
