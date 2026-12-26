@@ -18,8 +18,8 @@ def _get_sprite(name: str) -> pygame.Surface:
 
 def getpath():
     if getattr(sys, "frozen", False):
-        if sys.platform == "darwin":
-            return Path(sys.executable).resolve().parents[3]
+        if hasattr(sys, "_MEIPASS"):
+            return Path(sys._MEIPASS)
         return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parent.parent
 
